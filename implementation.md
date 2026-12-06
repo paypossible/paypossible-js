@@ -257,7 +257,7 @@ PayPossibleError                    (base; static brand check `PayPossibleError.
   for await (const lead of client.leads.list({ status: ['approved'] })) { … }
   for await (const p of client.leads.list().pages()) { … }
   ```
-- `nextPage()` and `previousPage()` copy the query string from `next`/`previous` onto the op's own path on `baseUrl`. Pages reached by cursor don't re-send `count`.
+- `nextPage()` and `previousPage()` copy the query string from `next`/`previous` onto the op's own path on `baseUrl`, sending it exactly as the API gave it (cursor and filters). The link's host and path are never used.
 
 ### JWT auto-refresh (`core/jwt.ts`)
 
@@ -393,7 +393,20 @@ Each method's JSDoc is written from the operation's summary and description ("Wh
 - Tasks: polls to `succeeded` or `failed`; `onProgress`; timeout gives `TaskTimeoutError`; a `null` id; abort.
 - Webhooks: parses the 3 spec examples; rejects bad shapes; passes unknown statuses through; `retrieveSubject` sends each type to the right getter.
 
-**Status**: Not Started
+**Status**: Complete. Modules: `src/core/{pagination,jwt,tasks}.ts` and `src/webhooks.ts`, with `createCredentials` in `src/core/auth.ts` and `JwtRefreshError`, `TaskTimeoutError` and `InvalidWebhookError` in `src/core/errors.ts`. 184 tests in all, plus type tests. Decisions and findings:
+
+- **`PagePromise` extends `Promise`**, with `[Symbol.species]` returning `Promise`. It worked under TS 7 and `isolatedDeclarations` and passed Biome, so the `PromiseLike` fallback wasn't needed. `Page` is itself async-iterable from that page onwards.
+- **`HttpClient` gained `search`** (an already-encoded query string, exclusive with `query`) and a read-only `baseUrl`, used to follow page links.
+- **Refresh failures**: a token that hasn't expired yet is still used, and `JwtRefreshError` (with the failure as `cause`) is thrown only once it has expired, so nothing is sent that would only get a 401.
+  - `refresh_expired`, `token_expired` and `token_invalid` stop refreshing for good. Other failures are retried on the next request.
+  - A refresh is attempted even past `exp`, to tolerate clock skew.
+  - If `onTokenRefreshed` throws, the error propagates but the new token is kept.
+- **`autoRefresh` with a token function throws** at construction: the caller owns that token. `leewaySeconds` must be between 1 and 3599.
+- **`createCredentials(auth, refresh)`** builds a static provider or a `JwtRefresher`. Stage 4 wires `refresh` to the `refreshToken` operation; that operation is `ignored`-auth, so it never asks for credentials (an integration test covers this).
+- **`waitForTask` returns a `failed` task rather than throwing**, rejects intervals under 2 s, and throws `TaskTimeoutError` with `lastTask`.
+- **`parseStatusWebhook`** also accepts raw bytes, keeps only the known fields, and never echoes the body in its errors.
+- `retrieveWebhookSubject` returns `{ type, lead | loan | order }`.
+- **Still open**: confirming the claims of a real staging JWT. That's part of Stage 5's live smoke test.
 
 ### Stage 4: Resources (all 90 operations)
 

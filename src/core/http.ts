@@ -31,6 +31,11 @@ export interface HttpClientConfig {
 export interface RequestInput<Id extends OperationId> {
   path?: PathParams<Id>;
   query?: QueryParams<Id>;
+  /**
+   * An already-encoded query string (`?cursor=...&status=sent`), used to follow
+   * a page link exactly as the API gave it. Mutually exclusive with `query`.
+   */
+  search?: string;
   body?: RequestBody<Id>;
   options?: RequestOptions;
 }
@@ -93,16 +98,27 @@ export class HttpClient {
     this.#random = config.random ?? Math.random;
   }
 
+  /** The API origin requests go to, e.g. `https://app.paypossible.com`. */
+  get baseUrl(): string {
+    return this.#baseUrl;
+  }
+
   async request<Id extends OperationId>(
     operationId: Id,
     input: RequestInput<Id> = {},
   ): Promise<ApiResponse<SuccessBody<Id>>> {
     const meta = operations[operationId];
     const options = input.options ?? {};
+    if (input.search !== undefined && input.query !== undefined) {
+      throw new TypeError(`${operationId}: pass either query or search, not both`);
+    }
+    if (input.search !== undefined && input.search !== '' && !input.search.startsWith('?')) {
+      throw new TypeError(`${operationId}: search must start with "?"`);
+    }
     const url =
       this.#baseUrl +
       buildPath(operationId, meta.path, input.path as Record<string, string> | undefined) +
-      buildQuery(input.query as QueryInput | undefined);
+      (input.search ?? buildQuery(input.query as QueryInput | undefined));
 
     let body: string | undefined;
     if (input.body !== undefined) {

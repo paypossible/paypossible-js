@@ -189,6 +189,51 @@ export class TimeoutError extends PayPossibleError {
   }
 }
 
+/**
+ * The JWT expired and couldn't be refreshed. Log in again (`tokens.create` or a
+ * one-time passcode) and give the client the new token. `cause` holds the
+ * refresh failure, e.g. a `ValidationError` with `refresh_expired` once the
+ * 7-day refresh window has passed.
+ */
+export class JwtRefreshError extends PayPossibleError {
+  override name = 'JwtRefreshError';
+
+  constructor(cause: unknown) {
+    super('The JWT has expired and could not be refreshed; log in again for a new token', {
+      cause,
+    });
+  }
+}
+
+/**
+ * `tasks.wait` gave up before the task finished. Unknown or expired task ids
+ * report `queued` forever, so a task that never leaves `queued` may not exist.
+ */
+export class TaskTimeoutError<Task = unknown> extends PayPossibleError {
+  override name = 'TaskTimeoutError';
+  readonly taskId: string;
+  /** The timeout that expired, in milliseconds. */
+  readonly timeout: number;
+  /** The task as last reported. */
+  readonly lastTask: Task;
+
+  constructor(taskId: string, timeout: number, lastTask: Task) {
+    super(
+      `Task ${taskId} did not finish within ${timeout} ms (last state: ${
+        (lastTask as { state?: unknown }).state ?? 'unknown'
+      }). Unknown or expired task ids report "queued" forever.`,
+    );
+    this.taskId = taskId;
+    this.timeout = timeout;
+    this.lastTask = lastTask;
+  }
+}
+
+/** A webhook body that isn't a valid `statusChanged` payload. Answer it with 400. */
+export class InvalidWebhookError extends PayPossibleError {
+  override name = 'InvalidWebhookError';
+}
+
 /** Parses `Retry-After`: delay seconds (as the API sends) or an HTTP date. */
 export function parseRetryAfter(
   value: string | null,
