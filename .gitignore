@@ -3,3 +3,6 @@ dist/
 coverage/
 *.tgz
 .DS_Store
+
+# Local credentials (e.g. .env.staging for npm run test:live)
+.env*

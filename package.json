@@ -11,6 +11,14 @@
     "sdk",
     "client"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paypossible/paypossible-js.git"
+  },
+  "homepage": "https://github.com/paypossible/paypossible-js#readme",
+  "bugs": {
+    "url": "https://github.com/paypossible/paypossible-js/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -35,6 +43,9 @@
   "engines": {
     "node": ">=22"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "generate": "npm ci --prefix tools/codegen --no-audit --no-fund --silent && node tools/codegen/generate.ts",
     "build": "tsdown",
@@ -43,7 +54,9 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "check:package": "publint && attw --pack .",
-    "ci": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:package"
+    "ci": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:package",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "prepublishOnly": "npm run ci"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

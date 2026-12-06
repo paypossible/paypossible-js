@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to `@paypossible/sdk` are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - Unreleased
+
+The first release: a client for the PayPossible v2 API.
+
+### Added
+
+- `PayPossible` client covering all 90 operations of the v2 API, in 19 namespaces (`leads`, `offers`, `loans`, `orders`, `carts`, `products`, `users`, ...). Types are generated from the OpenAPI spec.
+- Token and JWT authentication. `withAuth()` swaps credentials, and opt-in JWT `autoRefresh` takes an `onTokenRefreshed` callback. Credentials are never sent to public or passcode endpoints.
+- Cursor pagination: `await` a list for its first page, `for await` over every item, or `.pages()`.
+- Typed errors for each status. `ValidationError.fieldErrors()` flattens nested field errors, and `isAPIError(err, code)` narrows by code.
+- Retries for rate limits on any method, and for server and network errors on `GET`, `PUT` and `DELETE` only. Also per-request `signal`, `timeout`, `headers` and `maxRetries`.
+- `tasks.wait()` for background work, and `parseStatusWebhook()` and `webhooks.retrieveSubject()` for the `statusChanged` webhook.
+- `money()` and `isMoney()` helpers.
+- ESM and CommonJS builds with no runtime dependencies, for Node 22+, browsers and edge runtimes.

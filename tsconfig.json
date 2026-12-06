@@ -16,7 +16,10 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@paypossible/sdk": ["./src/index.ts"]
+    }
   },
-  "include": ["src", "test", "tools/codegen/*.ts", "*.config.ts"]
+  "include": ["src", "test", "examples", "tools/codegen/*.ts", "*.config.ts"]
 }
