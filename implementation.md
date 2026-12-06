@@ -371,7 +371,17 @@ Each method's JSDoc is written from the operation's summary and description ("Wh
 - 401, 403, 404, 405 (with `Allow`), 415, 429 and 5xx map to the right classes; `PayPossibleError.is` works.
 - Retries: 429 honors `Retry-After` (fake timers); `Retry-After > 60` throws straight away; 5xx is retried on GET but **not** on POST or PATCH; connection errors, timeouts and abort.
 
-**Status**: Not Started
+**Status**: Complete. Modules: `src/core/{types,url,auth,field-errors,errors,retry,http,money}.ts`, with tests in `test/core/` (120 tests in all, plus type tests). Deviations and findings:
+
+- Retry tests inject `sleep` and `random` into `HttpClient` instead of using fake timers. This is simpler and deterministic.
+- A caller's abort rejects with the caller's own `signal.reason`, the standard `fetch` behaviour, rather than an SDK error. Timeouts throw `TimeoutError`.
+- `HttpClient` stays internal; Stage 4's `PayPossible` class will be the public entry point. Stage 3 adds `JwtRefreshError` and `TaskTimeoutError` alongside the features that throw them.
+- `baseUrl` is validated once, as an origin only (no path), because every API path already starts with `/api/v2`.
+- For `ignored` and `anonymousOnly` operations, any `Authorization` header is stripped, even one passed through default or per-request headers. Otherwise a stray header would get the passcode endpoints a 403.
+- A body is rejected for operations that take none, and required for operations that need one; resources pass `{}` for `approveOrder` and `shipOrder`.
+- `parseRetryAfter` only treats a value containing letters as an HTTP-date, because `Date.parse('-5')` reads it as year −5.
+- `RequestBody<Id>` needs a `[T] extends [never]` guard: `infer` on `never` gives `unknown`.
+- `PayPossibleError.is()` uses a non-enumerable `Symbol.for` brand, so it works across the ESM and CJS copies, where `instanceof` doesn't. Checked against the packed tarball.
 
 ### Stage 3: Pagination, JWT refresh, tasks and webhooks
 
