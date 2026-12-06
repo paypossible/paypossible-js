@@ -62,7 +62,7 @@ const RESPONSE_PREFIX = '#/components/responses/';
 
 class SpecError extends Error {
   constructor(where: string, problem: string) {
-    super(`openapi.json: ${where}: ${problem}`);
+    super(`spec/openapi.json: ${where}: ${problem}`);
     this.name = 'SpecError';
   }
 }
@@ -203,7 +203,7 @@ export function buildOperationsTable(spec: Spec): OperationsTable {
   return table;
 }
 
-const HEADER = '// Generated from openapi.json by tools/codegen/generate.ts. Do not edit.\n';
+const HEADER = '// Generated from spec/openapi.json by tools/codegen/generate.ts. Do not edit.\n';
 
 export function renderOperationsModule(table: OperationsTable): string {
   return `${HEADER}

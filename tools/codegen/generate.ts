@@ -1,5 +1,5 @@
 /**
- * Regenerates src/generated/* from openapi.json.
+ * Regenerates src/generated/* from spec/openapi.json.
  *
  * Run with `npm run generate` from the repo root. It installs this directory's
  * own dependencies first: openapi-typescript needs TypeScript 5's JS API,
@@ -17,7 +17,7 @@ import {
 } from './operations-meta.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const specPath = `${root}openapi.json`;
+const specPath = `${root}spec/openapi.json`;
 const outDir = `${root}src/generated/`;
 
 const spec = JSON.parse(readFileSync(specPath, 'utf8')) as Spec;
@@ -29,7 +29,7 @@ const ast = await openapiTS(structuredClone(spec) as unknown as Parameters<typeo
   emptyObjectsUnknown: true,
   silent: true,
 });
-const header = '// Generated from openapi.json by tools/codegen/generate.ts. Do not edit.\n\n';
+const header = '// Generated from spec/openapi.json by tools/codegen/generate.ts. Do not edit.\n\n';
 writeFileSync(`${outDir}openapi.ts`, header + astToString(ast));
 
 const table = buildOperationsTable(spec);

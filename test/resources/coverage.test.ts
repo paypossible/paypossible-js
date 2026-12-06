@@ -153,7 +153,7 @@ interface Spec {
 }
 
 const spec = JSON.parse(
-  readFileSync(new URL('../../openapi.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../spec/openapi.json', import.meta.url), 'utf8'),
 ) as Spec;
 
 const specOperations = new Map<string, Record<string, SpecResponse>>();
