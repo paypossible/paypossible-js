@@ -5,7 +5,9 @@ import { expectTypeOf } from 'vitest';
 import type {
   ErrorCodesOf,
   LeadCreate,
+  MerchantSearchResult,
   Money,
+  OfferDetail,
   SDKCallbackInput,
   ValidationErrors,
 } from '../../src/index.ts';
@@ -32,3 +34,7 @@ expectTypeOf<Money['currency']>().toEqualTypeOf<'USD'>();
 expectTypeOf<'account_locked'>().toExtend<ErrorCodesOf<'createToken'>>();
 expectTypeOf<'method_not_allowed'>().toExtend<ErrorCodesOf<'createToken'>>();
 expectTypeOf<'not_found'>().not.toExtend<ErrorCodesOf<'createToken'>>();
+
+// Free-form objects keep their keys readable rather than becoming Record<string, never>.
+expectTypeOf<OfferDetail['apply_fields']>().toEqualTypeOf<Record<string, unknown>>();
+expectTypeOf<MerchantSearchResult['ping_fields']>().toEqualTypeOf<Record<string, unknown>>();

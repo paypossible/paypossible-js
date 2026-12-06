@@ -140,9 +140,9 @@ export class PagePromise<Item> extends Promise<Page<Item>> implements AsyncItera
 }
 
 export interface ListInput<Id extends ListOperationId> {
-  path?: PathParams<Id>;
-  query?: QueryParams<Id>;
-  options?: RequestOptions;
+  path?: PathParams<Id> | undefined;
+  query?: QueryParams<Id> | undefined;
+  options?: RequestOptions | undefined;
 }
 
 /** Starts a list request and returns its `PagePromise`. */

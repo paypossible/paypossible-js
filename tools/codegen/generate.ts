@@ -24,6 +24,9 @@ const spec = JSON.parse(readFileSync(specPath, 'utf8')) as Spec;
 
 const ast = await openapiTS(structuredClone(spec) as unknown as Parameters<typeof openapiTS>[0], {
   defaultNonNullable: false,
+  // Free-form objects (`apply_fields`, `ping_fields`, SDK params) hold arbitrary
+  // keys; without this they become Record<string, never>, which can't be read.
+  emptyObjectsUnknown: true,
   silent: true,
 });
 const header = '// Generated from openapi.json by tools/codegen/generate.ts. Do not edit.\n\n';

@@ -419,7 +419,17 @@ Each method's JSDoc is written from the operation's summary and description ("Wh
   - Errors: for each op, take each error response it lists (following `$ref`s), mock each example in turn, and assert the right error class and `code`.
 - **Type tests** (`expectTypeOf`): `leads.create` takes `LeadCreate` and returns `Promise<LeadDetail>`; `ValidationError['errors']` is `ValidationErrors`; `ErrorCodesOf<'createToken'>` includes `account_locked` and excludes `not_found`; list params carry each op's `ordering` union; `SDKCallbackInput.token` is required but nullable.
 
-**Status**: Not Started
+**Status**: Complete. `src/client.ts` (`PayPossible`, `ClientOptions`, `withAuth`) and `src/resources/*.ts`, with 967 tests in all, plus type tests. Decisions and findings:
+
+- **Resource files are grouped by domain** rather than one per namespace: `contacts.ts` (addresses, phones, emails), `business.ts` (businesses, merchants, classifications), `catalog.ts` (products, categories, carts), `funds.ts` (sources, transfers). The others have one namespace each. The public API is unchanged.
+- **Generator fix (Stage 1 bug):** free-form objects (`apply_fields`, `ping_fields`, and the SDK-params responses) were generated as `Record<string, never>`, which can't be read. `emptyObjectsUnknown: true` makes them `Record<string, unknown>`, and a type test locks this in.
+- **`RequestInput` and `ListInput` fields accept an explicit `undefined`**, so resource methods can pass optional arguments straight through under `exactOptionalPropertyTypes`.
+- **JSDoc** for every method has the spec's summary, `@see operationId`, and hand-written notes on the subtleties: `ping`/`refresh` show the object before the work; `createOrder` returns 200 or 201; `sdkAuth` returns nothing; `replace` resets omitted fields; `update` uses `null` to clear; `items` is the complete list; `copy`/`reapply` return a new lead; `delete` only works on pending orders.
+- **Coverage test** (`test/resources/coverage.test.ts`): one invoker per operation, with the set checked against the spec. Prototype reflection finds exactly 92 public methods (90 operations plus `tasks.wait` and `webhooks.retrieveSubject`).
+  - Each call is matched to exactly one operation by method and path template, and its result is checked against the spec's own success example.
+  - Every documented error example is replayed and checked for its error class and `code`.
+  - A deliberately miswired method (`copy` calling `validateLead`) **compiled** but failed these tests, which is why this runtime check exists.
+- **The client never stores `auth` in a readable property.** Neither `JSON.stringify(client)` nor `util.inspect(client)` reveals a token.
 
 ### Stage 5: Docs, examples and release readiness
 

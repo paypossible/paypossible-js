@@ -4528,12 +4528,12 @@ export interface components {
        * Ping Fields
        * @description The application fields the merchant's lenders need to pre-qualify an applicant: field name → `true` if required, or a nested object for grouped fields (e.g. `personal`). Empty if the merchant has no active lending programs.
        */
-      ping_fields: Record<string, never>;
+      ping_fields: Record<string, unknown>;
       /**
        * Apply Fields
        * @description The fields needed to apply for an offer, in the same form as `ping_fields`.
        */
-      apply_fields: Record<string, never>;
+      apply_fields: Record<string, unknown>;
     };
     /**
      * AsLowAsOutput
@@ -7561,7 +7561,7 @@ export interface components {
        * Apply Fields
        * @description Fields needed to apply, as in `searchMerchant`'s `apply_fields`.
        */
-      apply_fields: Record<string, never>;
+      apply_fields: Record<string, unknown>;
       /** @description What the caller may do now. */
       actions: components['schemas']['OfferActions'];
     };
@@ -7840,7 +7840,7 @@ export interface components {
        * Apply Fields
        * @description Fields needed to apply, as in `searchMerchant`'s `apply_fields`.
        */
-      apply_fields: Record<string, never>;
+      apply_fields: Record<string, unknown>;
       /** @description What the caller may do now. */
       actions: components['schemas']['OfferActions'];
       /**
@@ -14838,7 +14838,7 @@ export interface operations {
            *       "env": "production"
            *     }
            */
-          'application/json': Record<string, never> | null;
+          'application/json': Record<string, unknown> | null;
         };
       };
       401: components['responses']['Unauthorized'];
@@ -15763,7 +15763,7 @@ export interface operations {
            *       "session_token": "abc123"
            *     }
            */
-          'application/json': Record<string, never> | null;
+          'application/json': Record<string, unknown> | null;
         };
       };
       401: components['responses']['Unauthorized'];
@@ -17461,7 +17461,7 @@ export interface operations {
            *       "session_token": "abc123"
            *     }
            */
-          'application/json': Record<string, never> | null;
+          'application/json': Record<string, unknown> | null;
         };
       };
       401: components['responses']['Unauthorized'];

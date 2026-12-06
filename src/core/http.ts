@@ -29,15 +29,15 @@ export interface HttpClientConfig {
 }
 
 export interface RequestInput<Id extends OperationId> {
-  path?: PathParams<Id>;
-  query?: QueryParams<Id>;
+  path?: PathParams<Id> | undefined;
+  query?: QueryParams<Id> | undefined;
   /**
    * An already-encoded query string (`?cursor=...&status=sent`), used to follow
    * a page link exactly as the API gave it. Mutually exclusive with `query`.
    */
-  search?: string;
-  body?: RequestBody<Id>;
-  options?: RequestOptions;
+  search?: string | undefined;
+  body?: RequestBody<Id> | undefined;
+  options?: RequestOptions | undefined;
 }
 
 export const DEFAULT_TIMEOUT_MS = 60_000;

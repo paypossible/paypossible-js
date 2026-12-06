@@ -1,6 +1,7 @@
 /**
  * @paypossible/sdk: a TypeScript client for the PayPossible v2 API.
  */
+export { type ClientOptions, PayPossible } from './client.ts';
 export type { Auth, JwtAuth, TokenAuth, TokenSource } from './core/auth.ts';
 export {
   APIError,
@@ -42,6 +43,45 @@ export type {
 } from './generated/openapi.ts';
 export type { AuthMode, ErrorCodesOf, OperationId, OperationMeta } from './generated/operations.ts';
 export type * from './generated/schemas.ts';
+export type {
+  Businesses,
+  Classifications,
+  ListBusinessesParams,
+  ListBusinessUsersParams,
+  ListClassificationsParams,
+  ListMerchantsParams,
+  Merchants,
+} from './resources/business.ts';
+export type {
+  Carts,
+  Categories,
+  ListCategoriesParams,
+  ListProductsParams,
+  Products,
+} from './resources/catalog.ts';
+export type {
+  Addresses,
+  Emails,
+  ListAddressesParams,
+  ListEmailsParams,
+  ListPhonesParams,
+  Phones,
+} from './resources/contacts.ts';
+export type {
+  ListSourcesParams,
+  ListTransfersParams,
+  Sources,
+  Transfers,
+} from './resources/funds.ts';
+export type { Leads, ListLeadsParams } from './resources/leads.ts';
+export type { ListLoansParams, LoanOrder, Loans } from './resources/loans.ts';
+export type { ListOffersParams, Offers } from './resources/offers.ts';
+export type { ListOrdersParams, Orders } from './resources/orders.ts';
+export type { Otp } from './resources/otp.ts';
+export type { Tasks } from './resources/tasks.ts';
+export type { Tokens } from './resources/tokens.ts';
+export type { Users } from './resources/users.ts';
+export type { Webhooks } from './resources/webhooks.ts';
 export { VERSION } from './version.ts';
 export {
   type LeadStatusWebhook,
