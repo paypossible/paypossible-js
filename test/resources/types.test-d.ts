@@ -1,0 +1,49 @@
+/** Compile-time checks on the public client. Enforced by `npm run typecheck`. */
+import { expectTypeOf } from 'vitest';
+import type {
+  Lead,
+  LeadDetail,
+  ListLeadsParams,
+  LoanOrder,
+  OrderDetail,
+  OrderDetailWithTask,
+  PagePromise,
+  PayPossible,
+  RequestBody,
+  StatusWebhook,
+  Task,
+  WebhookSubject,
+} from '../../src/index.ts';
+
+declare const client: PayPossible;
+
+expectTypeOf(client.leads.create).parameter(0).toEqualTypeOf<RequestBody<'createLead'>>();
+expectTypeOf(client.leads.create).returns.resolves.toEqualTypeOf<LeadDetail>();
+expectTypeOf(client.leads.list()).toEqualTypeOf<PagePromise<Lead>>();
+expectTypeOf(client.loans.createOrder).returns.resolves.toEqualTypeOf<LoanOrder>();
+expectTypeOf<LoanOrder>().toEqualTypeOf<{ order: OrderDetail; created: boolean }>();
+expectTypeOf(client.offers.sdkAuth).returns.resolves.toBeVoid();
+expectTypeOf(client.orders.delete).returns.resolves.toBeVoid();
+expectTypeOf(client.orders.approve('')).resolves.toEqualTypeOf<OrderDetailWithTask>();
+expectTypeOf(client.offers.getSdkParams).returns.resolves.toEqualTypeOf<Record<
+  string,
+  unknown
+> | null>();
+expectTypeOf(client.tasks.wait).returns.resolves.toEqualTypeOf<Task | null>();
+expectTypeOf(client.webhooks.retrieveSubject).parameter(0).toEqualTypeOf<StatusWebhook>();
+expectTypeOf(client.webhooks.retrieveSubject).returns.resolves.toEqualTypeOf<WebhookSubject>();
+expectTypeOf(client.withAuth(null)).toEqualTypeOf<PayPossible>();
+
+expectTypeOf<Date>().toExtend<ListLeadsParams['date_created__gte']>();
+
+async function misuse() {
+  // @ts-expect-error a lead needs a personal section.
+  await client.leads.create({});
+  // @ts-expect-error the id is required.
+  await client.leads.get();
+  // @ts-expect-error status filters take LeadStatus values.
+  client.leads.list({ status: ['not-a-status'] });
+  // @ts-expect-error SDK callbacks must send token, even as null.
+  await client.offers.sdkCallback('', { data: null, status: null });
+}
+void misuse;
