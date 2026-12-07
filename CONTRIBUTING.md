@@ -57,9 +57,40 @@ examples/               runnable scripts (npm run build first)
 
 ## Releasing
 
-1. Update `version` in `package.json` and `src/version.ts` (a test keeps them in step), and date the `CHANGELOG.md` entry.
-2. `npm run ci`, and `npm run test:live` with staging credentials.
-3. `npm publish`. `prepublishOnly` runs `npm run ci` again, and `publishConfig.access` is `public`.
+Releases are published to npm by the **Release** workflow (`.github/workflows/release.yml`) when a GitHub Release is published. Nobody runs `npm publish` by hand.
+
+1. **Bump the version in a PR.** Set `version` in `package.json` and `src/version.ts` (a test keeps them in step), and change the `## [x.y.z] - Unreleased` heading in `CHANGELOG.md` to today's date. Merge once CI is green.
+2. **Optionally**, run `npm run test:live` against staging.
+3. **Publish a GitHub Release.** Go to _Releases → Draft a new release_, create the tag `vx.y.z` on `main`, title it `vx.y.z`, and paste the version's `CHANGELOG.md` section as the notes. For a pre-release version (`x.y.z-beta.1`, `-rc.1`, ...), tick _Set as a pre-release_. Then publish it.
+4. **The workflow does the rest:**
+   - It checks that the tag is `v` + the `package.json` version, that `CHANGELOG.md` has a `## [x.y.z]` heading, and that the pre-release box matches the version.
+   - It runs the full CI.
+   - It publishes to npm with provenance: pre-releases under the `next` dist-tag, everything else under `latest`.
+
+   If a check fails, nothing is published. Fix the problem, delete the Release and its tag, and publish again.
+
+You can try the checks locally before releasing:
+
+```sh
+RELEASE_TAG=v0.1.0 RELEASE_PRERELEASE=false .github/scripts/verify-release.sh
+```
+
+### One-time npm setup
+
+The workflow publishes with npm **trusted publishing** (OIDC): npm trusts this repository's release workflow directly, so no npm token is stored in GitHub. To set it up:
+
+1. The npm organisation `paypossible` must exist and own the `@paypossible` scope.
+2. npm only allows a trusted publisher on a package that already exists, so the **first** version is published by hand, from a clean checkout of its release tag, logged in to npm with 2FA:
+
+   ```sh
+   git checkout v0.1.0 && npm ci && npm publish --access public
+   ```
+
+   (`prepublishOnly` runs the full CI first.)
+3. On npmjs.com, open the package's _Settings → Trusted publishing_ and add a GitHub Actions publisher: owner `paypossible`, repository `paypossible-js`, workflow `release.yml`, no environment.
+4. In the same settings, under _Publishing access_, choose **"Require two-factor authentication and disallow tokens"**. The workflow is then the only way to publish.
+
+The workflow needs npm 11.5.1 or later for trusted publishing (Node 24 includes it) and fails with a clear message if the runner's npm is older.
 
 ## Design notes
 

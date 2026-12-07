@@ -1,0 +1,85 @@
+name: Release
+
+# Publishes @paypossible/sdk to npm when a GitHub Release is published.
+# The Release's tag must be v<package.json version>; see CONTRIBUTING.md.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+# Never run two releases at once, and never cancel one half-way through.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify tag, version and changelog
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      dist_tag: ${{ steps.check.outputs.dist_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - id: check
+        name: Check the release
+        env:
+          # Passed through the environment, never interpolated into the script.
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: .github/scripts/verify-release.sh
+
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to npm
+    needs: [verify, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted publishing: npm exchanges this OIDC token for a short-lived
+      # publish credential, and records provenance. No npm token is stored.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          registry-url: https://registry.npmjs.org
+      - name: Check npm supports trusted publishing
+        run: |
+          version="$(npm --version)"
+          echo "npm $version"
+          if ! node -e '
+            const [a, b, c] = process.argv[1].split(".").map(Number);
+            process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1);
+          ' "$version"; then
+            echo "::error::Trusted publishing needs npm 11.5.1 or later; this runner has npm $version."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run build
+      - name: Publish
+        env:
+          DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
+        # --ignore-scripts skips prepublishOnly (npm run ci): the ci job has
+        # already run every check on this exact commit, and the build ran above.
+        run: npm publish --provenance --access public --tag "$DIST_TAG" --ignore-scripts
+      - name: Summary
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
+        run: |
+          {
+            echo "### Published @paypossible/sdk@$VERSION"
+            echo
+            echo "- dist-tag: \`$DIST_TAG\`"
+            echo "- https://www.npmjs.com/package/@paypossible/sdk/v/$VERSION"
+          } >> "$GITHUB_STEP_SUMMARY"
