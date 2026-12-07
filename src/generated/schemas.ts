@@ -1,4 +1,4 @@
-// Generated from openapi.json by tools/codegen/generate.ts. Do not edit.
+// Generated from spec/openapi.json by tools/codegen/generate.ts. Do not edit.
 
 import type { components } from './openapi.ts';
 

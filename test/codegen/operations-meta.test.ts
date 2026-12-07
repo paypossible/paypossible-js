@@ -7,7 +7,7 @@ import {
 } from '../../tools/codegen/operations-meta.ts';
 
 const spec = JSON.parse(
-  readFileSync(new URL('../../openapi.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../spec/openapi.json', import.meta.url), 'utf8'),
 ) as Spec;
 const table = buildOperationsTable(spec);
 
@@ -46,7 +46,7 @@ function opsWithAuth(mode: AuthMode): string[] {
     .sort();
 }
 
-describe('buildOperationsTable on openapi.json', () => {
+describe('buildOperationsTable on spec/openapi.json', () => {
   it('has one entry per operation in the spec', () => {
     const specIds = Object.values(spec.paths).flatMap((item) =>
       Object.values(item)

@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!openapi.json", "!tools/codegen/package-lock.json"]
+    "includes": ["**", "!spec/openapi.json", "!tools/codegen/package-lock.json"]
   },
   "formatter": {
     "indentStyle": "space",

@@ -10,7 +10,7 @@ npm run ci       # lint, typecheck, tests, build, package checks
 
 | Script                            | What it does                                                                                                |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `npm run generate`                | Regenerates `src/generated/*` from `openapi.json`. Commit the result; CI fails if it drifts.                |
+| `npm run generate`                | Regenerates `src/generated/*` from `spec/openapi.json`. Commit the result; CI fails if it drifts.           |
 | `npm run lint` / `npm run format` | Biome.                                                                                                      |
 | `npm run typecheck`               | `tsc --noEmit` over `src`, `test`, `examples` and `tools`. Also enforces the `*.test-d.ts` type assertions. |
 | `npm test`                        | Unit, contract and coverage tests (Vitest), all against a mocked `fetch`.                                   |
@@ -20,7 +20,7 @@ npm run ci       # lint, typecheck, tests, build, package checks
 
 ### Updating the API
 
-1. Replace `openapi.json` with the new spec.
+1. Replace `spec/openapi.json` with the new spec.
 2. `npm run generate`. The generator **fails loudly** if the spec stops matching what the SDK relies on: a dangling `$ref`, a duplicate `operationId`, a per-operation 405, a non-`ErrorResponse` error body, or a passcode endpoint that no longer says "Anonymous callers only".
 3. `npm test`. `test/resources/coverage.test.ts` fails for any new operation without an SDK method, and replays every success and error example in the spec against the methods.
 4. Add methods in `src/resources/` and update `CHANGELOG.md`.
@@ -44,7 +44,7 @@ PAYPOSSIBLE_STAGING_PASSWORD=...
 ## Layout
 
 ```
-openapi.json            the API spec: the source of truth
+spec/openapi.json       the API spec: the source of truth
 tools/codegen/          generator (isolated install, see above)
 src/generated/          generated types and the operations table; don't edit
 src/core/               runtime: HTTP, auth, JWT refresh, errors, retries, pagination, tasks, money

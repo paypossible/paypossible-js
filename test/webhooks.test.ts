@@ -18,7 +18,9 @@ interface Spec {
   };
 }
 
-const spec = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8')) as Spec;
+const spec = JSON.parse(
+  readFileSync(new URL('../spec/openapi.json', import.meta.url), 'utf8'),
+) as Spec;
 const examples = spec.webhooks.statusChanged.post.requestBody.content['application/json'].examples;
 
 describe('parseStatusWebhook', () => {
