@@ -64,9 +64,28 @@ jobs:
             echo "::error::Trusted publishing needs npm 11.5.1 or later; this runner has npm $version."
             exit 1
           fi
-      - run: npm ci
-      - run: npm run build
+      # Re-running a release, or publishing a GitHub Release for a version that
+      # was published by hand, mustn't fail: skip what npm already has. If the
+      # lookup itself fails (e.g. a network error), publishing goes ahead, and
+      # npm still refuses to overwrite an existing version.
+      - name: Check whether this version is already on npm
+        id: published
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+            echo "::notice::$name@$VERSION is already on npm; skipping publish."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.exists != 'true'
+        run: npm ci
+      - if: steps.published.outputs.exists != 'true'
+        run: npm run build
       - name: Publish
+        if: steps.published.outputs.exists != 'true'
         env:
           DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
         # --ignore-scripts skips prepublishOnly (npm run ci): the ci job has
@@ -76,10 +95,15 @@ jobs:
         env:
           VERSION: ${{ needs.verify.outputs.version }}
           DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
+          EXISTS: ${{ steps.published.outputs.exists }}
         run: |
           {
-            echo "### Published @paypossible/sdk@$VERSION"
-            echo
-            echo "- dist-tag: \`$DIST_TAG\`"
+            if [ "$EXISTS" = "true" ]; then
+              echo "### @paypossible/sdk@$VERSION was already on npm; nothing published"
+            else
+              echo "### Published @paypossible/sdk@$VERSION"
+              echo
+              echo "- dist-tag: \`$DIST_TAG\`"
+            fi
             echo "- https://www.npmjs.com/package/@paypossible/sdk/v/$VERSION"
           } >> "$GITHUB_STEP_SUMMARY"

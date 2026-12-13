@@ -67,7 +67,7 @@ Releases are published to npm by the **Release** workflow (`.github/workflows/re
    - It runs the full CI.
    - It publishes to npm with provenance: pre-releases under the `next` dist-tag, everything else under `latest`.
 
-   If a check fails, nothing is published. Fix the problem, delete the Release and its tag, and publish again.
+   If the version is already on npm, the publish step is skipped, so re-running a release is safe. If a check fails, nothing is published. Fix the problem, delete the Release and its tag, and publish again.
 
 You can try the checks locally before releasing:
 

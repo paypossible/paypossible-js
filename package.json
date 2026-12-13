@@ -1,6 +1,6 @@
 {
   "name": "@paypossible/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript client for the PayPossible v2 API.",
   "license": "MIT",
   "author": "PayPossible, Inc. <team@paypossible.com>",
@@ -53,7 +53,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "check:package": "publint && attw --pack .",
+    "check:package": "publint && npm_config_dry_run=false attw --pack .",
     "ci": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:package",
     "test:live": "vitest run --config vitest.live.config.ts",
     "prepublishOnly": "npm run ci"
