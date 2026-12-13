@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decodeJwtExpiry } from '../../src/core/jwt.ts';
+import { decodeJwtExpiry, JwtRefresher } from '../../src/core/jwt.ts';
 import { NotFoundError, PayPossible } from '../../src/index.ts';
 
 const envFile = new URL('../../.env.staging', import.meta.url);
@@ -105,20 +105,32 @@ describe.skipIf(username === undefined || password === undefined)('staging with 
     expect(decodeJwtExpiry(refreshed) ?? 0).toBeGreaterThanOrEqual(decodeJwtExpiry(jwt) ?? 0);
   });
 
-  it('auto-refreshes before a request and keeps working', async () => {
+  it('auto-refreshes a JWT near expiry and keeps working', async () => {
     const { token: jwt } = await login();
     let refreshedTo: string | undefined;
-    const client = anonymous.withAuth({
-      type: 'jwt',
+    // A fresh JWT has about an hour left, more than any allowed leeway, so the
+    // client wouldn't refresh it yet. The refresher's clock is set 58 minutes
+    // ahead instead, putting the token inside the default 5-minute leeway.
+    // The refresh itself is real: it calls refreshToken on staging.
+    const refresher = new JwtRefresher({
       token: jwt,
-      // Any token is within an hour of expiring, so the first call refreshes.
-      autoRefresh: { leewaySeconds: 3599 },
+      leewaySeconds: 300,
+      now: () => Date.now() + 58 * 60_000,
+      refresh: async (token) => (await anonymous.tokens.refresh({ token })).token,
       onTokenRefreshed: (fresh) => {
         refreshedTo = fresh;
       },
     });
-    const me = await client.users.getMe();
-    expect(typeof me.username).toBe('string');
+
+    const header = await refresher.authorization();
     expect(refreshedTo, 'onTokenRefreshed was called').toBeTypeOf('string');
+    // Compared as a boolean so a failure never prints a token.
+    expect(header === `JWT ${refreshedTo}`, 'the new token is sent').toBe(true);
+    expect(decodeJwtExpiry(refreshedTo ?? '') ?? 0).toBeGreaterThanOrEqual(
+      decodeJwtExpiry(jwt) ?? 0,
+    );
+
+    const client = anonymous.withAuth({ type: 'jwt', token: refreshedTo ?? '' });
+    expect(typeof (await client.users.getMe()).username).toBe('string');
   });
 });
