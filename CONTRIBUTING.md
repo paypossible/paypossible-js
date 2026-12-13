@@ -39,7 +39,9 @@ PAYPOSSIBLE_STAGING_USERNAME=...   # a login, for the JWT tests
 PAYPOSSIBLE_STAGING_PASSWORD=...
 ```
 
-`npm run test:live` then runs read-only calls against staging: the current user, the catalog, a counted and paginated lead list, a 404, and JWT login, verification and refresh. A group is skipped when its credentials are missing. The JWT tests log in once per run, to stay clear of the 5-failure lockout. They also check that a JWT's `exp` is about an hour away, which auto-refresh depends on.
+`npm run test:live` then runs read-only calls against staging: the current user, the catalog, a counted and paginated lead list, a 404, and JWT login, verification and refresh. A group is skipped when its credentials are missing. The JWT tests log in once per run, to stay clear of the 5-failure lockout. They also check that a JWT's `exp` is about an hour away, which auto-refresh depends on, and do a real refresh through `JwtRefresher` (with its clock set ahead, since a fresh token is outside any allowed leeway).
+
+Last run against staging on 2026-12-13: the JWT tests passed. The token's `exp` is about an hour after login, and its claims are `exp`, `iat`, `jti`, `orig_iat`, `user_id` and `username`. The token tests passed earlier the same day.
 
 ## Layout
 
@@ -131,7 +133,7 @@ A 429 means the request wasn't processed, so any method is retried after `Retry-
 
 ### JWT auto-refresh
 
-`JwtRefresher` decodes `exp` without verifying the token, which is the server's job, and refreshes within the leeway (default 300 s). Concurrent requests share one refresh. The refresh calls `refreshToken`, which is `ignored`-auth, so refreshing never asks for credentials and can't recurse.
+`JwtRefresher` decodes `exp` without verifying the token, which is the server's job (confirmed on staging: JWTs carry `exp`, plus `orig_iat`, which is most likely the login time the server's 7-day refresh window is measured from), and refreshes within the leeway (default 300 s). Concurrent requests share one refresh. The refresh calls `refreshToken`, which is `ignored`-auth, so refreshing never asks for credentials and can't recurse.
 
 When a refresh fails:
 
