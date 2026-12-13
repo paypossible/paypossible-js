@@ -4,6 +4,15 @@ All notable changes to `@paypossible/sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-13
+
+The first release published by the Release workflow, with npm provenance.
+
+### Fixed
+
+- `npm publish --dry-run` no longer fails in `prepublishOnly`: the package check (`attw --pack`) now creates its tarball even during a dry run.
+- The Release workflow skips publishing when the version is already on npm, so re-running a release, or creating a GitHub Release for a version published by hand, no longer fails.
+
 ## [0.1.0] - 2026-12-13
 
 The first release: a client for the PayPossible v2 API.
