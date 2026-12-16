@@ -2,13 +2,17 @@
 import { expectTypeOf } from 'vitest';
 import type {
   Lead,
+  LeadCreate,
   LeadDetail,
   ListLeadsParams,
   LoanOrder,
+  Offer,
   OrderDetail,
   OrderDetailWithTask,
   PagePromise,
   PayPossible,
+  PrequalificationResult,
+  PrequalifyInput,
   RequestBody,
   StatusWebhook,
   Task,
@@ -36,6 +40,17 @@ expectTypeOf(client.withAuth(null)).toEqualTypeOf<PayPossible>();
 
 expectTypeOf<Date>().toExtend<ListLeadsParams['date_created__gte']>();
 
+expectTypeOf(client.flows.prequalify).parameter(0).toEqualTypeOf<PrequalifyInput>();
+expectTypeOf<PrequalifyInput>().toEqualTypeOf<{ lead: LeadCreate } | { leadId: string }>();
+expectTypeOf(client.flows.prequalify).returns.resolves.toEqualTypeOf<PrequalificationResult>();
+expectTypeOf<PrequalificationResult['status']>().toEqualTypeOf<'approved' | 'declined'>();
+expectTypeOf<Extract<PrequalificationResult, { status: 'approved' }>['offers']>().toEqualTypeOf<
+  Offer[]
+>();
+expectTypeOf<Extract<PrequalificationResult, { status: 'declined' }>>().not.toHaveProperty(
+  'offers',
+);
+
 async function misuse() {
   // @ts-expect-error a lead needs a personal section.
   await client.leads.create({});
@@ -45,5 +60,7 @@ async function misuse() {
   client.leads.list({ status: ['not-a-status'] });
   // @ts-expect-error SDK callbacks must send token, even as null.
   await client.offers.sdkCallback('', { data: null, status: null });
+  // @ts-expect-error prequalify needs a lead or a leadId.
+  await client.flows.prequalify({});
 }
 void misuse;

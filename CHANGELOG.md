@@ -4,6 +4,12 @@ All notable changes to `@paypossible/sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `client.flows.prequalify()` runs prequalification in one call: it creates a lead (or resumes one by `leadId`), validates it, pings the lenders, waits for the outcome, and returns `approved` with every offer or `declined`. Any other result throws a `PrequalificationError` with the failing `step`, the last known `lead`, the original error as `cause`, and `fieldErrors()`. On a client without credentials, the flow continues with the applicant's JWT from the createLead response.
+
 ## [0.1.1] - 2026-12-13
 
 The first release published by the Release workflow, with npm provenance.

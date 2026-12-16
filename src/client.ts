@@ -3,6 +3,7 @@ import { HttpClient } from './core/http.ts';
 import { Businesses, Classifications, Merchants } from './resources/business.ts';
 import { Carts, Categories, Products } from './resources/catalog.ts';
 import { Addresses, Emails, Phones } from './resources/contacts.ts';
+import { Flows } from './resources/flows.ts';
 import { Sources, Transfers } from './resources/funds.ts';
 import { Leads } from './resources/leads.ts';
 import { Loans } from './resources/loans.ts';
@@ -73,6 +74,8 @@ export class PayPossible {
   readonly tasks: Tasks;
   /** Fetch the object a `statusChanged` webhook names. */
   readonly webhooks: Webhooks;
+  /** Multi-step flows, such as `prequalify`, built from the methods above. */
+  readonly flows: Flows;
 
   readonly #options: ClientOptions;
 
@@ -113,6 +116,7 @@ export class PayPossible {
     this.orders = new Orders(http);
     this.tasks = new Tasks(http);
     this.webhooks = new Webhooks(http);
+    this.flows = new Flows(this, auth === undefined || auth === null);
   }
 
   /**

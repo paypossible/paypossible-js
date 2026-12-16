@@ -50,7 +50,8 @@ spec/openapi.json       the API spec: the source of truth
 tools/codegen/          generator (isolated install, see above)
 src/generated/          generated types and the operations table; don't edit
 src/core/               runtime: HTTP, auth, JWT refresh, errors, retries, pagination, tasks, money
-src/resources/          one method per operation, grouped by domain
+src/resources/          one method per operation, grouped by domain (plus flows.ts)
+src/flows/              multi-step helpers built from resource methods (client.flows)
 src/client.ts           the PayPossible class
 src/webhooks.ts         statusChanged parsing and retrieval
 test/                   mirrors src/; *.test-d.ts are type assertions
@@ -149,6 +150,16 @@ When a refresh fails:
 `getTask` never reports results, and unknown or expired ids report `queued` forever. So `tasks.wait` needs a timeout, polls no faster than every 2 s (as the spec asks), and returns a `failed` task rather than throwing it. `ping` and `refresh` return the object as it was before the work.
 
 Webhooks aren't signed, so `parseStatusWebhook` only checks the shape. It keeps known fields only and never echoes the body in errors. Handlers should act on the object that `retrieveSubject` fetches.
+
+### Flows
+
+`client.flows` helpers run several operations in a row. They call only the public resource methods, never `HttpClient`, so they get the same auth, retry and error behaviour as an integrator's own code. The rules:
+
+- **Outcomes are returned and failures are thrown.** A flow returns the outcomes an integrator branches on (prequalify: `approved`, `declined`). Every other failure, including an abort, is wrapped in one error type that names the `step` and carries the last known record, with the original error as `cause`. Without the record, retrying would create a duplicate.
+- **Never retry a create.** `POST` isn't retried by the HTTP layer, and flows don't add retries either. Instead they accept the id of an existing record so the caller can resume.
+- **Read the record for the outcome, not the task.** `prequalify` polls the lead after the task, because a task can finish while the lead is still `processing` (a second ping's task skips leads that are no longer pending). One `timeout` covers the whole wait.
+- **Switch credentials only for anonymous clients.** `createLead` gives the applicant's JWT to anonymous callers, and also to the merchant's staff. A flow uses that JWT only when the client has no `auth` at all, so a business client never changes who is calling.
+- **Error messages** come from SDK errors, which never hold URLs, headers or bodies. A cause from outside the SDK contributes only its `name`.
 
 ### Generated types
 
