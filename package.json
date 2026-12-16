@@ -1,6 +1,6 @@
 {
   "name": "@paypossible/sdk",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "TypeScript client for the PayPossible v2 API.",
   "license": "MIT",
   "author": "PayPossible, Inc. <team@paypossible.com>",
