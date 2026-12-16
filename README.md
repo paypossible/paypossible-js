@@ -173,6 +173,40 @@ money('125.5'); // { amount: '125.50', currency: 'USD' }
 money(0.1 + 0.2); // throws RangeError rather than rounding
 ```
 
+## Flows
+
+`client.flows` runs common multi-step sequences for you.
+
+### Prequalification
+
+`prequalify` creates a lead, validates it, asks the merchant's lenders for offers, waits for the outcome, and lists the offers if approved. Approved and declined are both normal results. Everything else throws a `PrequalificationError` that says which `step` failed (`create`, `load`, `validate`, `ping`, `wait` or `offers`), holds the `lead` as last read, and keeps the original error as `cause`.
+
+```ts
+import { PrequalificationError } from '@paypossible/sdk';
+
+try {
+  const result = await client.flows.prequalify({ lead: application });
+  if (result.status === 'approved') {
+    showOffers(result.offers); // every offer, across all pages
+  } else {
+    showDecline(result.lead);
+  }
+} catch (error) {
+  if (error instanceof PrequalificationError && error.validationError) {
+    for (const { path, code } of error.fieldErrors()) showFieldError(path, code);
+    // Fix the lead with leads.update, then resume it instead of creating another:
+    // await client.flows.prequalify({ leadId: error.lead!.id });
+  } else {
+    throw error;
+  }
+}
+```
+
+- **Resuming.** `{ leadId }` picks up an existing lead from wherever it is: a `pending` lead is validated and pinged, a `processing` lead is waited on, and an `approved` or `declined` lead is returned at once.
+- **Waiting.** It waits on the ping's task and then on the lead itself, because a task can finish while the lead is still `processing`. `timeout` (default 2 minutes) covers the whole wait. `interval` (default 3 s) sets how often it polls.
+- **Anonymous clients.** Application forms can create a lead without credentials, but the later steps need them. On a client with no `auth`, the flow continues with the applicant's JWT from the createLead response and returns it as `token`, on both the result and the error. A client with credentials always keeps its own.
+- **Progress and cancelling.** `onStep(step, lead)` is called as each step starts. `signal` cancels the flow, which then throws a `PrequalificationError` whose `cause` is the signal's reason, so you still get the lead.
+
 ## Background tasks
 
 `leads.ping`, `offers.apply`, `orders.approve`, `orders.cancel` and `loans.refresh` hand work to the lender and return a `task_id`. `ping` and `refresh` return the object as it was _before_ the work. Wait for the task, then read the object for the outcome:
@@ -239,7 +273,7 @@ const client = new PayPossible({
 
 ## Examples
 
-The [`examples/`](examples) directory has runnable scripts for a business applying for financing, a consumer logging in with a passcode, and a webhook receiver.
+The [`examples/`](examples) directory has runnable scripts for a business applying for financing (step by step, or in one call with `flows.prequalify`), a consumer logging in with a passcode, and a webhook receiver.
 
 ## License
 

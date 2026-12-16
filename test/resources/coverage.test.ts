@@ -208,16 +208,17 @@ describe('coverage', () => {
     expect(Object.keys(INVOKERS)).toHaveLength(90);
   });
 
-  it('has no public resource methods beyond the 90 operations and 2 helpers', () => {
+  it('has no public resource methods beyond the 90 operations and 3 helpers', () => {
     const client = new PayPossible({ fetch: mockFetch().fetch });
     const methods = Object.entries(client).flatMap(([namespace, resource]) =>
       Object.getOwnPropertyNames(Object.getPrototypeOf(resource))
         .filter((name) => name !== 'constructor')
         .map((name) => `${namespace}.${name}`),
     );
-    expect(methods).toHaveLength(92);
+    expect(methods).toHaveLength(93);
     expect(methods).toContain('tasks.wait');
     expect(methods).toContain('webhooks.retrieveSubject');
+    expect(methods).toContain('flows.prequalify');
   });
 });
 

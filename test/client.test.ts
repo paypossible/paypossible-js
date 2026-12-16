@@ -118,6 +118,27 @@ describe('PayPossible', () => {
     expect(subject).toEqual({ type: 'loan', loan: { id: ID } });
   });
 
+  it("prequalifies through the client, switching an anonymous client to the applicant's JWT", async () => {
+    const { client, mock } = setup();
+    const applicant = jwt({ exp: 2_000_000_000 });
+    mock.enqueue(
+      json(201, { id: ID, status: 'pending', token: applicant }),
+      json(200, { id: ID, status: 'pending', token: null }),
+      // No task queued, so the flow reads the lead's outcome directly.
+      json(202, { id: ID, status: 'pending', token: null, task_id: null }),
+      json(200, { id: ID, status: 'approved', token: null }),
+      json(200, emptyPage),
+    );
+    const result = await client.flows.prequalify({
+      lead: { personal: { first_name: 'Ann', last_name: 'Example', email: 'ann@example.com' } },
+    });
+    expect(result).toMatchObject({ status: 'approved', offers: [], token: applicant });
+    expect(mock.requests.map((r) => r.headers.get('authorization'))).toEqual([
+      null,
+      ...Array(4).fill(`JWT ${applicant}`),
+    ]);
+  });
+
   it('never exposes credentials when logged or serialised', () => {
     const { client } = setup({ auth: { type: 'token', token: TOKEN } });
     expect(JSON.stringify(client)).not.toContain(TOKEN);

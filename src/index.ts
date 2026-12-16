@@ -35,6 +35,15 @@ export type {
   RequestOptions,
   SuccessBody,
 } from './core/types.ts';
+export {
+  type ApprovedPrequalification,
+  type DeclinedPrequalification,
+  PrequalificationError,
+  type PrequalificationResult,
+  type PrequalificationStep,
+  type PrequalifyInput,
+  type PrequalifyOptions,
+} from './flows/prequalify.ts';
 export type {
   components,
   operations as OperationTypes,
@@ -67,6 +76,7 @@ export type {
   ListPhonesParams,
   Phones,
 } from './resources/contacts.ts';
+export type { Flows } from './resources/flows.ts';
 export type {
   ListSourcesParams,
   ListTransfersParams,
