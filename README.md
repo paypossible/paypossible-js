@@ -177,8 +177,14 @@ money(0.1 + 0.2); // throws RangeError rather than rounding
 
 `client.flows` runs common multi-step sequences for you: prequalifying an applicant, prequalifying a cart at checkout, and accepting an offer. Each one returns the outcomes you branch on. Anything else throws a `FlowError`, which says which `flow` and `step` failed, keeps the original error as `cause`, and holds every record read so far (`lead`, `cart`, `offer`, `loan`, `order`, `task`), so you can resume instead of starting again.
 
+Run flows on your server with your API token (`{ type: 'token' }`, see [Authentication](#authentication)), never in a browser.
+
 ```ts
-import { FlowError } from '@paypossible/sdk';
+import { FlowError, PayPossible } from '@paypossible/sdk';
+
+const client = new PayPossible({
+  auth: { type: 'token', token: process.env.PAYPOSSIBLE_TOKEN! },
+});
 
 try {
   const result = await client.flows.prequalify({ lead: application });
@@ -204,6 +210,12 @@ Every flow takes the same options:
 `prequalify` creates a lead, validates it, asks the merchant's lenders for offers, waits for the outcome, and lists the offers if approved. It returns `{ status: 'approved', lead, offers }` (every offer, across all pages) or `{ status: 'declined', lead }`. Its steps are `create`, `load`, `validate`, `ping`, `wait` and `offers`.
 
 ```ts
+import { PayPossible } from '@paypossible/sdk';
+
+const client = new PayPossible({
+  auth: { type: 'token', token: process.env.PAYPOSSIBLE_TOKEN! },
+});
+
 const result = await client.flows.prequalify({ lead: application });
 if (result.status === 'approved') showOffers(result.offers);
 else showDecline(result.lead);
@@ -211,13 +223,18 @@ else showDecline(result.lead);
 
 - **Resuming.** `{ leadId }` picks up an existing lead from wherever it is. A `pending` lead is validated and pinged, a `processing` lead is waited on, and an `approved` or `declined` lead is returned at once. After field errors, fix the lead with `leads.update` and resume with `{ leadId: error.lead.id }` instead of creating another lead.
 - **Waiting.** It waits on the ping's task and then on the lead itself, because a task can finish while the lead is still `processing`.
-- **Anonymous clients.** Application forms can create a lead without credentials, but the later steps need them. On a client with no `auth`, the flow continues with the applicant's JWT from the createLead response and returns it as `token`, on both the result and the error. A client with credentials always keeps its own.
 
 ### Cart prequalification
 
 At checkout, `prequalifyCart` prequalifies a cart for an applicant who has been prequalified before. It creates the cart (or uses `cartId`), copies their earlier lead, attaches the cart (the lead's amount becomes the cart's total), and then validates, pings and waits as `prequalify` does. It returns the same outcomes, plus `cartId`. Its steps are `cart`, `copy`, `attach`, `validate`, `ping`, `wait` and `offers`.
 
 ```ts
+import { PayPossible } from '@paypossible/sdk';
+
+const client = new PayPossible({
+  auth: { type: 'token', token: process.env.PAYPOSSIBLE_TOKEN! },
+});
+
 const result = await client.flows.prequalifyCart({
   leadId: earlierLeadId,
   cart: { tax: '8.25', items: [{ description: 'Sofa', quantity: 1, price: '1200.00' }] },
@@ -225,7 +242,6 @@ const result = await client.flows.prequalifyCart({
 ```
 
 - The earlier lead must be approved or declined. A pending lead can't be copied (403 `transition_not_allowed` at `copy`), so attach the cart to it with `leads.update` and use `prequalify({ leadId })` instead.
-- It needs credentials. An anonymous app passes the `token` from its `prequalify` to `client.withAuth({ type: 'jwt', token })`.
 - After a failure, run it again with `{ leadId, cartId: error.cart.id }`. Copying returns the same pending copy, so nothing is duplicated.
 
 ### Accepting an offer
@@ -233,6 +249,12 @@ const result = await client.flows.prequalifyCart({
 `acceptOffer` applies for an offer and takes the loan it becomes to an order the lender asks the customer to approve. If the lead had a cart, the order comes from the cart. Otherwise, pass the order's details as `order` (`items`, `tax`, `shipping`, `discount`, `purchase_order`, ...). The flow applies (`apply` holds the details the lender needs, from the offer's `apply_fields`), waits for the lender, finds the loan and its order (or creates one), fills the order in, sends it, approves it, and waits for the lender to receive it. Its steps are `offer`, `apply`, `wait`, `loan`, `order`, `update`, `send`, `approve` and `approval`.
 
 ```ts
+import { PayPossible } from '@paypossible/sdk';
+
+const client = new PayPossible({
+  auth: { type: 'token', token: process.env.PAYPOSSIBLE_TOKEN! },
+});
+
 const result = await client.flows.acceptOffer({
   offerId,
   apply: { personal: { ssn } },
@@ -253,7 +275,7 @@ switch (result.status) {
 ```
 
 - **Resuming.** Every step skips what is already done. An offer that has already applied isn't applied for again, an existing order is reused, and an order already approving isn't approved again. To resume, run the flow again with the same input. An order past `sent` can no longer be changed, so leave `order` out when resuming one.
-- **Who can call it.** Sending an order needs the merchant's business. Approving needs the customer, or a business admin when the merchant doesn't contact customers. If the client can't approve, the flow throws at `approve` with the sent order, so you can send the customer to `error.order.order_url`.
+- **Who can call it.** Sending the order needs your token's account to be a member of the merchant's business. Approving it with that token works only for an admin of a merchant that doesn't contact customers. Otherwise the flow throws at `approve` with the sent order, so you can send the customer to `error.order.order_url` to approve it themselves.
 - **When it returns.** The flow returns once the lender has received the order. The order is then usually `approving`, waiting for the customer at `approvalUrl`. Use webhooks or `orders.get` to follow it.
 
 ## Background tasks

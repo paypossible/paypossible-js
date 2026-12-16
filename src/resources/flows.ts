@@ -47,10 +47,6 @@ export class Flows {
    * error as `cause`; `fieldErrors()` lists what to fix. Resume with
    * `{ leadId: error.lead.id }` rather than creating another lead.
    *
-   * On a client without credentials (an application form), the steps after
-   * creating the lead use the applicant's JWT from the createLead response,
-   * returned as `token` so you can keep using it.
-   *
    * ```ts
    * try {
    *   const result = await client.flows.prequalify({ lead: application });
@@ -76,12 +72,11 @@ export class Flows {
    * pending), attach the cart, then validate, ping and wait as `prequalify`
    * does. Returns the same outcomes, with `cartId`.
    *
-   * Needs credentials: an anonymous app uses the `token` its `prequalify`
-   * returned, with `client.withAuth({ type: 'jwt', token })`. A lead that is
-   * still pending can't be copied (403 `transition_not_allowed` at `copy`):
-   * attach the cart to it with `leads.update` and `prequalify({ leadId })`.
-   * After a failure, run it again with `{ leadId, cartId: error.cart.id }`:
-   * copying returns the same pending copy.
+   * A lead that is still pending can't be copied (403
+   * `transition_not_allowed` at `copy`): attach the cart to it with
+   * `leads.update` and `prequalify({ leadId })`. After a failure, run it
+   * again with `{ leadId, cartId: error.cart.id }`: copying returns the same
+   * pending copy.
    *
    * ```ts
    * const result = await client.flows.prequalifyCart({ leadId, cart: { items } });
@@ -108,10 +103,11 @@ export class Flows {
    * Anything else throws a `FlowError` with the `offer`, `loan` and `order`.
    *
    * Every step skips what is already done, so run it again with the same
-   * input to resume. Sending needs the merchant's business; approving needs
-   * the customer, or a business admin when the merchant doesn't contact
-   * customers. Otherwise approving fails with 403 `permission_denied`: send
-   * the customer to `error.order.order_url`.
+   * input to resume. Sending needs your token's account to be a member of the
+   * merchant's business. Approving with that token works only for an admin of
+   * a merchant that doesn't contact customers; otherwise it fails with 403
+   * `permission_denied`: send the customer to `error.order.order_url` to
+   * approve it themselves.
    *
    * ```ts
    * const result = await client.flows.acceptOffer({ offerId, order: { items, tax } });
