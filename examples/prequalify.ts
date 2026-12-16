@@ -7,7 +7,7 @@
  *
  * Talks to staging unless PAYPOSSIBLE_BASE_URL is set. It creates a lead.
  */
-import { PayPossible, PrequalificationError } from '@paypossible/sdk';
+import { FlowError, PayPossible } from '@paypossible/sdk';
 
 const token = process.env.PAYPOSSIBLE_TOKEN;
 const merchantCode = process.env.PAYPOSSIBLE_MERCHANT_CODE;
@@ -37,7 +37,9 @@ try {
         },
       },
     },
-    { onStep: (step, lead) => console.log(`${step}${lead ? ` (lead ${lead.status})` : ''}`) },
+    {
+      onStep: (step, { lead }) => console.log(`${step}${lead ? ` (lead ${lead.status})` : ''}`),
+    },
   );
 
   if (result.status === 'approved') {
@@ -51,7 +53,7 @@ try {
     console.log(`Lead ${result.lead.id} was declined.`);
   }
 } catch (error) {
-  if (!(error instanceof PrequalificationError)) throw error;
+  if (!(error instanceof FlowError)) throw error;
   console.error(error.message);
   // Branch on codes, never on messages.
   for (const { path, code } of error.fieldErrors()) console.error(`  ${path}: ${code}`);
