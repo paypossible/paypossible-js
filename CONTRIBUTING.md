@@ -153,13 +153,20 @@ Webhooks aren't signed, so `parseStatusWebhook` only checks the shape. It keeps 
 
 ### Flows
 
-`client.flows` helpers run several operations in a row. They call only the public resource methods, never `HttpClient`, so they get the same auth, retry and error behaviour as an integrator's own code. The rules:
+`client.flows` helpers run several operations in a row. They call only the public resource methods, never `HttpClient`, so they get the same auth, retry and error behaviour as an integrator's own code. Each flow is a `run*` function in `src/flows/` built on `FlowRun` (`src/flows/run.ts`), which holds the options, the current step and the records read so far. `FlowRun` has four parts:
 
-- **Outcomes are returned and failures are thrown.** A flow returns the outcomes an integrator branches on (prequalify: `approved`, `declined`). Every other failure, including an abort, is wrapped in one error type that names the `step` and carries the last known record, with the original error as `cause`. Without the record, retrying would create a duplicate.
-- **Never retry a create.** `POST` isn't retried by the HTTP layer, and flows don't add retries either. Instead they accept the id of an existing record so the caller can resume.
-- **Read the record for the outcome, not the task.** `prequalify` polls the lead after the task, because a task can finish while the lead is still `processing` (a second ping's task skips leads that are no longer pending). One `timeout` covers the whole wait.
-- **Switch credentials only for anonymous clients.** `createLead` gives the applicant's JWT to anonymous callers, and also to the merchant's staff. A flow uses that JWT only when the client has no `auth` at all, so a business client never changes who is calling.
-- **Error messages** come from SDK errors, which never hold URLs, headers or bodies. A cause from outside the SDK contributes only its `name`.
+- `enter` reports steps.
+- `keep` records what was read.
+- `waitFor` waits on a task and then polls its record.
+- `guard` turns any failure into a `FlowError`.
+
+A stage shared between flows takes a `StageRun<Steps>`, limited to the steps it enters. `settleLead` is one: both prequalification flows use it.
+
+- **Outcomes are returned and failures are thrown.** A flow returns the outcomes an integrator branches on: approved and declined for prequalification, and submitted, declined and action_required for `acceptOffer`. Every other failure, an abort included, is a `FlowError` that names the flow and step and carries the records. Without them, retrying could duplicate a lead, a cart or an application.
+- **Skip what's done, and never repeat a create or an apply.** `POST`s aren't retried. A flow reads the current state and skips finished steps, so the way to resume is to run it again: `prequalify({ leadId })`, `prequalifyCart` with `cartId`, or `acceptOffer` with the same offer. `copyLead` and `createLoanOrder` return the pending record instead of a new one. `createLoanOrder` doesn't cover an order that is already approving, so `acceptOffer` lists the loan's open orders first.
+- **Read the record for the outcome, not the task.** A task can finish with its record still busy: a lead still `processing` (a second ping's task skips leads that are no longer pending), or an offer still `applying`. `waitFor` polls the record after the task, until a per-wait deadline. `acceptOffer` doesn't wait for the order to be approved, because the lender usually waits for the customer at `approval_url`.
+- **Roles.** `createLead` gives the applicant's JWT to anonymous callers and to the merchant's staff. Only `prequalify` uses it, and only when the client has no `auth` at all, so a business client never changes who is calling. `sendOrder` needs the business, and `approveOrder` needs the customer (or an admin of a merchant that doesn't contact customers). `acceptOffer` uses one client and lets a 403 surface at its step.
+- **Error messages** come from SDK errors, which never hold URLs, headers or bodies. A cause from outside the SDK contributes only its `name`. Stop reasons name statuses, never personal data.
 
 ### Generated types
 

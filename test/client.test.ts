@@ -139,6 +139,21 @@ describe('PayPossible', () => {
     ]);
   });
 
+  it('accepts an offer through the client', async () => {
+    const { client, mock } = setup({ auth: { type: 'token', token: TOKEN } });
+    mock.enqueue(
+      json(200, { id: 'offer', lead_id: ID, loan_id: 'loan', status: 'applied' }),
+      json(200, { id: 'loan', status: 'approved', contract_url: null }),
+      json(200, { ...emptyPage, results: [{ id: 'order', status: 'approved' }] }),
+      json(200, { id: 'order', status: 'approved', approval_url: null }),
+    );
+    const result = await client.flows.acceptOffer({ offerId: 'offer' });
+    expect(result).toMatchObject({ status: 'submitted', order: { id: 'order' } });
+    expect(mock.requests.every((r) => r.headers.get('authorization') === `Token ${TOKEN}`)).toBe(
+      true,
+    );
+  });
+
   it('never exposes credentials when logged or serialised', () => {
     const { client } = setup({ auth: { type: 'token', token: TOKEN } });
     expect(JSON.stringify(client)).not.toContain(TOKEN);

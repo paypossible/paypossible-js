@@ -1,12 +1,16 @@
 /** Compile-time checks on the public client. Enforced by `npm run typecheck`. */
 import { expectTypeOf } from 'vitest';
 import type {
+  AcceptOfferInput,
+  CartPrequalificationResult,
+  CartPrequalifyInput,
   Lead,
   LeadCreate,
   LeadDetail,
   ListLeadsParams,
   LoanOrder,
   Offer,
+  OfferAcceptanceResult,
   OrderDetail,
   OrderDetailWithTask,
   PagePromise,
@@ -50,6 +54,19 @@ expectTypeOf<Extract<PrequalificationResult, { status: 'approved' }>['offers']>(
 expectTypeOf<Extract<PrequalificationResult, { status: 'declined' }>>().not.toHaveProperty(
   'offers',
 );
+expectTypeOf(client.flows.prequalifyCart).parameter(0).toEqualTypeOf<CartPrequalifyInput>();
+expectTypeOf(
+  client.flows.prequalifyCart,
+).returns.resolves.toEqualTypeOf<CartPrequalificationResult>();
+expectTypeOf<CartPrequalificationResult['cartId']>().toEqualTypeOf<string>();
+expectTypeOf(client.flows.acceptOffer).parameter(0).toEqualTypeOf<AcceptOfferInput>();
+expectTypeOf(client.flows.acceptOffer).returns.resolves.toEqualTypeOf<OfferAcceptanceResult>();
+expectTypeOf<OfferAcceptanceResult['status']>().toEqualTypeOf<
+  'submitted' | 'declined' | 'action_required'
+>();
+expectTypeOf<
+  Extract<OfferAcceptanceResult, { status: 'submitted' }>['approvalUrl']
+>().toEqualTypeOf<string | null>();
 
 async function misuse() {
   // @ts-expect-error a lead needs a personal section.
@@ -62,5 +79,9 @@ async function misuse() {
   await client.offers.sdkCallback('', { data: null, status: null });
   // @ts-expect-error prequalify needs a lead or a leadId.
   await client.flows.prequalify({});
+  // @ts-expect-error a cart prequalification needs a cart or a cartId.
+  await client.flows.prequalifyCart({ leadId: '' });
+  // @ts-expect-error acceptOffer needs the offer's id.
+  await client.flows.acceptOffer({});
 }
 void misuse;

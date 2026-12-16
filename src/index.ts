@@ -35,6 +35,14 @@ export type {
   RequestOptions,
   SuccessBody,
 } from './core/types.ts';
+export type {
+  AcceptOfferInput,
+  ActionRequiredReason,
+  DeclinedOffer,
+  OfferAcceptanceResult,
+  OfferActionRequired,
+  SubmittedOffer,
+} from './flows/accept-offer.ts';
 export {
   type AcceptOfferStep,
   FlowError,
@@ -50,6 +58,10 @@ export type {
   PrequalificationResult,
   PrequalifyInput,
 } from './flows/prequalify.ts';
+export type {
+  CartPrequalificationResult,
+  CartPrequalifyInput,
+} from './flows/prequalify-cart.ts';
 export type { FlowOptions } from './flows/run.ts';
 export type {
   components,
