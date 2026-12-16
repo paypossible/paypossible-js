@@ -1,101 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { type ClientOptions, PayPossible } from '../../src/client.ts';
+import { AuthenticationError, isAPIError, TaskTimeoutError } from '../../src/core/errors.ts';
+import type { PrequalifyStep } from '../../src/flows/errors.ts';
+import { type PrequalifyInput, runPrequalification } from '../../src/flows/prequalify.ts';
+import type { FlowOptions } from '../../src/flows/run.ts';
+import type { LeadCreate } from '../../src/generated/schemas.ts';
 import {
-  AuthenticationError,
-  isAPIError,
-  PayPossibleError,
-  PermissionDeniedError,
-  TaskTimeoutError,
-  ValidationError,
-} from '../../src/core/errors.ts';
-import {
-  PrequalificationError,
-  type PrequalifyInput,
-  type PrequalifyOptions,
-  runPrequalification,
-} from '../../src/flows/prequalify.ts';
-import type { LeadCreate, LeadDetail } from '../../src/generated/schemas.ts';
-import { fakeClock } from '../helpers/clock.ts';
-import { json, mockFetch } from '../helpers/mock-fetch.ts';
+  API_TOKEN,
+  BASE,
+  failure,
+  flowSetup,
+  LEAD_ID,
+  page,
+  TASK_ID,
+  task,
+} from '../helpers/flows.ts';
+import { json } from '../helpers/mock-fetch.ts';
 
-const LEAD_ID = '0f1e2d3c-4b5a-4968-8776-655443322110';
-
-function validationError(): ValidationError {
-  return new ValidationError({
-    operationId: 'validateLead',
-    status: 400,
-    headers: new Headers(),
-    body: { personal: { ssn: [{ code: 'required', message: 'This field is required.' }] } },
-  });
-}
-
-describe('PrequalificationError', () => {
-  it('names the step and the cause, and keeps the lead', () => {
-    const lead = { id: LEAD_ID, status: 'pending' } as LeadDetail;
-    const cause = validationError();
-    const error = new PrequalificationError({ step: 'validate', lead, token: null, cause });
-    expect(error.message).toBe(
-      'Prequalification failed at validate: validateLead failed: 400 invalid input (personal.ssn: required)',
-    );
-    expect(error.name).toBe('PrequalificationError');
-    expect(error.step).toBe('validate');
-    expect(error.lead?.id).toBe(LEAD_ID);
-    expect(error.cause).toBe(cause);
-    expect(PayPossibleError.is(error)).toBe(true);
-  });
-
-  it('exposes the field errors of a ValidationError cause', () => {
-    const error = new PrequalificationError({
-      step: 'validate',
-      lead: undefined,
-      token: null,
-      cause: validationError(),
-    });
-    expect(error.validationError).toBeInstanceOf(ValidationError);
-    expect(error.fieldErrors()).toEqual([
-      { path: 'personal.ssn', code: 'required', message: 'This field is required.' },
-    ]);
-  });
-
-  it('has no field errors for other causes', () => {
-    const cause = new PermissionDeniedError({
-      operationId: 'pingLead',
-      status: 403,
-      headers: new Headers(),
-      body: { detail: 'Not allowed.', code: 'transition_not_allowed' },
-    });
-    const error = new PrequalificationError({ step: 'ping', lead: undefined, token: null, cause });
-    expect(error.validationError).toBeUndefined();
-    expect(error.fieldErrors()).toEqual([]);
-  });
-
-  it('uses the reason when there is no cause', () => {
-    const error = new PrequalificationError({
-      step: 'wait',
-      lead: undefined,
-      token: null,
-      reason: 'the background task failed',
-    });
-    expect(error.message).toBe('Prequalification failed at wait: the background task failed');
-    expect(error.cause).toBeUndefined();
-  });
-
-  it('never echoes the message of an error from outside the SDK', () => {
-    const error = new PrequalificationError({
-      step: 'wait',
-      lead: undefined,
-      token: null,
-      cause: new Error('ann@example.com'),
-    });
-    expect(error.message).toBe('Prequalification failed at wait: Error');
-  });
-});
-
-// ---- The flow ----------------------------------------------------------------
-
-const BASE = 'https://api.test';
-const TASK_ID = 'c0ffee00-task';
-const API_TOKEN = 'api-token';
 const APPLICANT_JWT = 'applicant.jwt.token';
 const LEAD_INPUT: LeadCreate = {
   merchant_code: 'acme-store',
@@ -116,59 +36,27 @@ function pinged(taskId: string | null = TASK_ID) {
   return json(202, { id: LEAD_ID, status: 'pending', token: null, task_id: taskId });
 }
 
-function task(state: string) {
-  return json(200, { id: TASK_ID, state, progress: null });
-}
-
 function offersPage(ids: string[], next: string | null = null) {
-  return json(200, {
+  return page(
+    ids.map((id) => ({ id, lead_id: LEAD_ID, status: 'offered' })),
     next,
-    previous: null,
-    count: null,
-    count_capped: null,
-    results: ids.map((id) => ({ id, lead_id: LEAD_ID, status: 'offered' })),
-  });
-}
-
-function setup(auth: ClientOptions['auth'] = { type: 'token', token: API_TOKEN }) {
-  const mock = mockFetch();
-  const clock = fakeClock();
-  const delays: number[] = [];
-  const client = new PayPossible({ auth: auth ?? null, baseUrl: BASE, fetch: mock.fetch });
-  const deps = {
-    now: clock.now,
-    sleep: async (ms: number, signal: AbortSignal | undefined) => {
-      delays.push(ms);
-      clock.advance(ms);
-      if (signal?.aborted) throw signal.reason;
-    },
-  };
-  const run = (input: PrequalifyInput, options?: PrequalifyOptions) =>
-    runPrequalification(client, { anonymous: auth == null }, input, options, deps);
-  /** "METHOD /path" of each request, without the query. */
-  const calls = () =>
-    mock.requests.map((r) => `${r.method} ${new URL(r.url).pathname.replace(LEAD_ID, ':id')}`);
-  return { mock, run, calls, clock, delays };
-}
-
-/** Runs the flow, expecting it to fail, and returns the error. */
-async function failure(promise: Promise<unknown>): Promise<PrequalificationError> {
-  const error = await promise.then(
-    () => {
-      throw new Error('expected the flow to fail');
-    },
-    (e: unknown) => e,
   );
-  expect(error).toBeInstanceOf(PrequalificationError);
-  return error as PrequalificationError;
+}
+
+function setup(auth?: Parameters<typeof flowSetup>[0]) {
+  const context = flowSetup(...(auth === undefined ? [] : [auth]));
+  const anonymous = auth === null;
+  const run = (input: PrequalifyInput, options?: FlowOptions<PrequalifyStep>) =>
+    runPrequalification(context.client, { anonymous }, input, options, context.deps);
+  return { ...context, run };
 }
 
 const FULL_RUN = [
   'POST /api/v2/leads',
-  'POST /api/v2/leads/:id/validate',
-  'POST /api/v2/leads/:id/ping',
+  'POST /api/v2/leads/:lead/validate',
+  'POST /api/v2/leads/:lead/ping',
   `GET /api/v2/tasks/${TASK_ID}`,
-  'GET /api/v2/leads/:id',
+  'GET /api/v2/leads/:lead',
 ];
 
 describe('runPrequalification: outcomes', () => {
@@ -222,7 +110,10 @@ describe('runPrequalification: outcomes', () => {
     mock.enqueue(created(), lead('pending'), pinged(), task('succeeded'), lead('approved'));
     mock.enqueue(offersPage([]));
     const steps: [string, string | undefined][] = [];
-    await run({ lead: LEAD_INPUT }, { onStep: (step, l) => steps.push([step, l?.status]) });
+    await run(
+      { lead: LEAD_INPUT },
+      { onStep: (step, records) => steps.push([step, records.lead?.status]) },
+    );
     expect(steps).toEqual([
       ['create', undefined],
       ['validate', 'pending'],
@@ -290,7 +181,7 @@ describe('runPrequalification: failures', () => {
     expect(error.task?.state).toBe('failed');
     expect(error.lead?.status).toBe('processing');
     expect(error.message).toBe(
-      'Prequalification failed at wait: the background task failed and the lead is processing',
+      'prequalify failed at wait: the background task failed and the lead is processing',
     );
   });
 
@@ -317,7 +208,7 @@ describe('runPrequalification: failures', () => {
     const error = await failure(run({ lead: LEAD_INPUT }, { interval: 2000, timeout: 5000 }));
     expect(error.step).toBe('wait');
     expect(error.message).toBe(
-      'Prequalification failed at wait: the lead was still processing after 5000 ms',
+      'prequalify failed at wait: the lead was still processing after 5000 ms',
     );
     expect(delays).toEqual([2000, 2000]);
   });
@@ -328,7 +219,7 @@ describe('runPrequalification: failures', () => {
     const error = await failure(run({ lead: LEAD_INPUT }));
     expect(error.step).toBe('wait');
     expect(error.message).toBe(
-      'Prequalification failed at wait: the lead is expired, not approved or declined',
+      'prequalify failed at wait: the lead is expired, not approved or declined',
     );
   });
 
@@ -371,9 +262,9 @@ describe('runPrequalification: waiting', () => {
     expect((await run({ lead: LEAD_INPUT })).status).toBe('declined');
     expect(calls()).toEqual([
       'POST /api/v2/leads',
-      'POST /api/v2/leads/:id/validate',
-      'POST /api/v2/leads/:id/ping',
-      'GET /api/v2/leads/:id',
+      'POST /api/v2/leads/:lead/validate',
+      'POST /api/v2/leads/:lead/ping',
+      'GET /api/v2/leads/:lead',
     ]);
   });
 });
@@ -428,21 +319,21 @@ describe('runPrequalification: resuming an existing lead', () => {
     const steps: string[] = [];
     await run({ leadId: LEAD_ID }, { onStep: (step) => steps.push(step) });
     expect(steps).toEqual(['load', 'validate', 'ping', 'wait']);
-    expect(calls()).toEqual(['GET /api/v2/leads/:id', ...FULL_RUN.slice(1)]);
+    expect(calls()).toEqual(['GET /api/v2/leads/:lead', ...FULL_RUN.slice(1)]);
   });
 
   it('waits on a lead that is already processing', async () => {
     const { mock, run, calls } = setup();
     mock.enqueue(lead('processing'), lead('declined'));
     expect((await run({ leadId: LEAD_ID })).status).toBe('declined');
-    expect(calls()).toEqual(['GET /api/v2/leads/:id', 'GET /api/v2/leads/:id']);
+    expect(calls()).toEqual(['GET /api/v2/leads/:lead', 'GET /api/v2/leads/:lead']);
   });
 
   it('lists the offers of an approved lead', async () => {
     const { mock, run, calls } = setup();
     mock.enqueue(lead('approved'), offersPage(['o1']));
     expect(await run({ leadId: LEAD_ID })).toMatchObject({ status: 'approved' });
-    expect(calls()).toEqual(['GET /api/v2/leads/:id', 'GET /api/v2/offers']);
+    expect(calls()).toEqual(['GET /api/v2/leads/:lead', 'GET /api/v2/offers']);
   });
 
   it('returns a declined lead at once', async () => {

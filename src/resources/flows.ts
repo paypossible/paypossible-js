@@ -1,10 +1,11 @@
 import type { PayPossible } from '../client.ts';
+import type { PrequalifyStep } from '../flows/errors.ts';
 import {
   type PrequalificationResult,
   type PrequalifyInput,
-  type PrequalifyOptions,
   runPrequalification,
 } from '../flows/prequalify.ts';
+import type { FlowOptions } from '../flows/run.ts';
 
 /** Multi-step flows built from the other methods, such as prequalification. */
 export class Flows {
@@ -24,7 +25,7 @@ export class Flows {
    *
    * Returns `{ status: 'approved', lead, offers }` or `{ status: 'declined', lead }`.
    * Anything else, including field errors and an abort, throws a
-   * `PrequalificationError` with the `step` it failed at, the `lead` as last
+   * `FlowError` with the `step` it failed at, the `lead` as last
    * read and the original error as `cause`; `fieldErrors()` lists what to fix.
    * Resume with `{ leadId: error.lead.id }` rather than creating another lead.
    *
@@ -38,13 +39,16 @@ export class Flows {
    *   if (result.status === 'approved') showOffers(result.offers);
    *   else showDecline(result.lead);
    * } catch (error) {
-   *   if (error instanceof PrequalificationError && error.validationError) {
+   *   if (error instanceof FlowError && error.validationError) {
    *     showFieldErrors(error.fieldErrors()); // then resume with { leadId: error.lead?.id }
    *   } else throw error;
    * }
    * ```
    */
-  prequalify(input: PrequalifyInput, options?: PrequalifyOptions): Promise<PrequalificationResult> {
+  prequalify(
+    input: PrequalifyInput,
+    options?: FlowOptions<PrequalifyStep>,
+  ): Promise<PrequalificationResult> {
     return runPrequalification(this.#client, { anonymous: this.#anonymous }, input, options);
   }
 }
