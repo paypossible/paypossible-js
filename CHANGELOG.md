@@ -4,12 +4,14 @@ All notable changes to `@paypossible/sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-16
+
+Flows: prequalification, cart checkout and offer acceptance, each in one call.
 
 ### Added
 
 - `client.flows`, helpers that run multi-step sequences in one call:
-  - `prequalify()` creates a lead (or resumes one by `leadId`), validates it, pings the lenders, waits for the outcome, and returns `approved` with every offer, or `declined`. On a client without credentials, it continues with the applicant's JWT from the createLead response.
+  - `prequalify()` creates a lead (or resumes one by `leadId`), validates it, pings the lenders, waits for the outcome, and returns `approved` with every offer, or `declined`.
   - `prequalifyCart()` prequalifies a cart for an applicant prequalified before. It creates the cart (or takes `cartId`), copies the earlier lead, attaches the cart, and settles the copy like `prequalify`.
   - `acceptOffer()` applies for an offer, finds the loan and its order (from the lead's cart, or created and filled in from `order`), sends and approves the order, and returns it with `approvalUrl`. Lender declines and steps only the customer can take come back as `declined` and `action_required`.
 - `FlowError`, thrown by every flow for anything other than its outcomes. It has the failing `flow` and `step`, the records read so far (`lead`, `cart`, `offer`, `loan`, `order`, `task`), the original error as `cause`, and `fieldErrors()`.
